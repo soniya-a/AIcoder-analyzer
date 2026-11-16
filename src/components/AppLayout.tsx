@@ -17,6 +17,7 @@ import { useAuth } from '../auth/AuthContext'
 import { clearExtensionPolicy } from '../filters/codingModeExtension'
 import { useFocusSession } from '../focus/FocusSessionContext'
 import { Brand } from './Brand'
+import { NeuralNetworkBackground } from './NeuralNetworkBackground'
 import { SessionCompletionModal } from './SessionCompletionModal'
 import { StatusMessage } from './StatusMessage'
 import { StrictOnboardingModal } from './StrictOnboardingModal'
@@ -161,6 +162,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="main-area">
+        <NeuralNetworkBackground />
         <header className="topbar">
           <div className="topbar-left">
             <button

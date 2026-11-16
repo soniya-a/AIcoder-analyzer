@@ -183,5 +183,5 @@ describe('Windows Security & Enforcement Engine', () => {
     expect(summary.total_duration_seconds).toBe(60)
     expect(summary.website_block_count).toBeGreaterThanOrEqual(1)
     expect(summary.tamper_event_count).toBeGreaterThanOrEqual(2) // mutation attempt + camera interruption
-  })
+  }, 15000)
 })

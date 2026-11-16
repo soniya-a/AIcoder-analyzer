@@ -1,15 +1,26 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import { AuthProvider } from './auth/AuthProvider'
 import { AppLayout } from './components/AppLayout'
-import { AuthPage } from './pages/AuthPage'
-import { DashboardPage } from './pages/DashboardPage'
-import { FiltersPage } from './pages/FiltersPage'
-import { FocusPage } from './pages/FocusPage'
-import { ReportsPage } from './pages/ReportsPage'
-import { SettingsPage } from './pages/SettingsPage'
 import { FocusSessionProvider } from './focus/FocusSessionProvider'
 import './App.css'
+
+const AuthPage = lazy(() => import('./pages/AuthPage').then((m) => ({ default: m.AuthPage })))
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+const FiltersPage = lazy(() => import('./pages/FiltersPage').then((m) => ({ default: m.FiltersPage })))
+const FocusPage = lazy(() => import('./pages/FocusPage').then((m) => ({ default: m.FocusPage })))
+const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })))
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+
+function RouteLoading() {
+  return (
+    <main className="loading-screen" aria-live="polite">
+      <span className="spinner" />
+      <p>Loading view…</p>
+    </main>
+  )
+}
 
 function ProtectedRoutes() {
   const { isLoading, user } = useAuth()
@@ -30,14 +41,16 @@ function ProtectedRoutes() {
   return (
     <FocusSessionProvider key={user.id} userId={user.id}>
       <AppLayout>
-        <Routes>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/focus" element={<FocusPage />} />
-          <Route path="/filters" element={<FiltersPage />} />
-          <Route path="/reports" element={<ReportsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<RouteLoading />}>
+          <Routes>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/focus" element={<FocusPage />} />
+            <Route path="/filters" element={<FiltersPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </AppLayout>
     </FocusSessionProvider>
   )
@@ -56,17 +69,19 @@ function AuthRoutes() {
   }
 
   return (
-    <Routes>
-      <Route
-        path="/login"
-        element={user ? <Navigate to="/" replace /> : <AuthPage mode="login" />}
-      />
-      <Route
-        path="/register"
-        element={user ? <Navigate to="/" replace /> : <AuthPage mode="register" />}
-      />
-      <Route path="/*" element={<ProtectedRoutes />} />
-    </Routes>
+    <Suspense fallback={<RouteLoading />}>
+      <Routes>
+        <Route
+          path="/login"
+          element={user ? <Navigate to="/" replace /> : <AuthPage mode="login" />}
+        />
+        <Route
+          path="/register"
+          element={user ? <Navigate to="/" replace /> : <AuthPage mode="register" />}
+        />
+        <Route path="/*" element={<ProtectedRoutes />} />
+      </Routes>
+    </Suspense>
   )
 }
 

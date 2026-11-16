@@ -41,7 +41,7 @@ export function DashboardPage() {
     : null
 
   return (
-    <>
+    <div className="dashboard-page-container">
       <PageHeading
         eyebrow="Your workspace"
         title="Dashboard"
@@ -142,6 +142,6 @@ export function DashboardPage() {
           action={<Link className="inline-link" to="/focus">Explore focus session <ArrowRight size={14} /></Link>}
         />
       )}
-    </>
+    </div>
   )
 }

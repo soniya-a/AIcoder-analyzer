@@ -491,6 +491,7 @@ export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey)
 export const supabase = isSupabaseConfigured
   ? createClient<Database>(supabaseUrl, supabaseKey, {
       auth: {
+        storage: typeof window !== 'undefined' ? window.localStorage : undefined,
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,

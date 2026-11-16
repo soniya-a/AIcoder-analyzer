@@ -174,7 +174,7 @@ export function ReportsPage() {
   ))
 
   return (
-    <>
+    <div className="holo-page-container">
       <PageHeading
         eyebrow="Your activity"
         title="Reports"
@@ -404,6 +404,6 @@ export function ReportsPage() {
           <p className="report-no-data">The extension has not recorded a blocked attempt on this browser.</p>
         )}
       </section>
-    </>
+    </div>
   )
 }

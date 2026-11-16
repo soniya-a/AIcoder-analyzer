@@ -53,6 +53,9 @@ export function FiltersPage() {
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [approvedExpanded, setApprovedExpanded] = useState(true)
+  const [restrictedExpanded, setRestrictedExpanded] = useState(true)
+  const [appsExpanded, setAppsExpanded] = useState(true)
 
   const refreshAllStatus = useCallback(async () => {
     setIsRefreshing(true)
@@ -129,7 +132,7 @@ export function FiltersPage() {
     : 'Idle'
 
   return (
-    <>
+    <div className="holo-page-container">
       <PageHeading
         eyebrow="Centrally Maintained Security Architecture"
         title="Focus Policy & System Enforcement"
@@ -336,10 +339,20 @@ export function FiltersPage() {
       </section>
 
       {/* SECTION 1: APPROVED WEBSITES */}
-      <section className="surface" style={{ padding: '24px', marginBottom: '24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <CheckCircle2 size={20} color="#10b981" />
-          <h2 style={{ margin: 0, fontSize: '1.25rem' }}>1. Approved Websites</h2>
+      <section className="surface holo-panel" style={{ padding: '24px', marginBottom: '24px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <CheckCircle2 size={20} color="#10b981" />
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>1. Approved Websites</h2>
+          </div>
+          <button
+            type="button"
+            className="holo-toggle-btn"
+            onClick={() => setApprovedExpanded((prev) => !prev)}
+            aria-expanded={approvedExpanded}
+          >
+            {approvedExpanded ? 'Collapse' : 'Expand'}
+          </button>
         </div>
         <p style={{ margin: '0 0 18px 0', color: 'var(--muted)', fontSize: '0.92rem' }}>
           Version-controlled administrator allowlist ({CENTRAL_APPROVED_DOMAINS.length} approved
@@ -347,7 +360,8 @@ export function FiltersPage() {
           domains, localhost, and required authentication endpoints.
         </p>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        {approvedExpanded && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           {APPROVED_WEBSITE_CATEGORIES.map((cat) => (
             <div
               key={cat.category}
@@ -408,13 +422,24 @@ export function FiltersPage() {
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {/* SECTION 2: RESTRICTED WEBSITES */}
-      <section className="surface" style={{ padding: '24px', marginBottom: '24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <XCircle size={20} color="#ef4444" />
-          <h2 style={{ margin: 0, fontSize: '1.25rem' }}>2. Restricted Websites</h2>
+      <section className="surface holo-panel" style={{ padding: '24px', marginBottom: '24px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <XCircle size={20} color="#ef4444" />
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>2. Restricted Websites</h2>
+          </div>
+          <button
+            type="button"
+            className="holo-toggle-btn"
+            onClick={() => setRestrictedExpanded((prev) => !prev)}
+            aria-expanded={restrictedExpanded}
+          >
+            {restrictedExpanded ? 'Collapse' : 'Expand'}
+          </button>
         </div>
         <p style={{ margin: '0 0 18px 0', color: 'var(--muted)', fontSize: '0.92rem' }}>
           Explicitly restricted distraction and social platforms ({CENTRAL_BLOCKED_DOMAINS.length}{' '}
@@ -422,8 +447,9 @@ export function FiltersPage() {
           automatically at both Chrome DNR and OS Managed Policy layers.
         </p>
 
-        <div
-          style={{
+        {restrictedExpanded && (
+          <div
+            style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
             gap: '8px',
@@ -463,13 +489,24 @@ export function FiltersPage() {
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {/* SECTION 3: DESKTOP APPLICATION RESTRICTIONS */}
-      <section className="surface" style={{ padding: '24px', marginBottom: '24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <ShieldAlert size={20} color="#f59e0b" />
-          <h2 style={{ margin: 0, fontSize: '1.25rem' }}>3. Desktop Application Restrictions</h2>
+      <section className="surface holo-panel" style={{ padding: '24px', marginBottom: '24px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <ShieldAlert size={20} color="#f59e0b" />
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>3. Desktop Application Restrictions</h2>
+          </div>
+          <button
+            type="button"
+            className="holo-toggle-btn"
+            onClick={() => setAppsExpanded((prev) => !prev)}
+            aria-expanded={appsExpanded}
+          >
+            {appsExpanded ? 'Collapse' : 'Expand'}
+          </button>
         </div>
         <p style={{ margin: '0 0 18px 0', color: 'var(--muted)', fontSize: '0.92rem' }}>
           Enforced by the Windows Enforcement Service during active focus sessions. Distracting
@@ -478,7 +515,8 @@ export function FiltersPage() {
           IDEs are strictly protected.
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+        {appsExpanded && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
           {/* Restricted Applications */}
           <div
             style={{
@@ -578,6 +616,7 @@ export function FiltersPage() {
             </div>
           </div>
         </div>
+        )}
       </section>
 
       <div className="info-banner" style={{ marginTop: '20px' }}>
@@ -588,6 +627,6 @@ export function FiltersPage() {
           restrictions remain locked until authenticated session completion.
         </span>
       </div>
-    </>
+    </div>
   )
 }

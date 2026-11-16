@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useFocusSession } from '../focus/FocusSessionContext'
 import { formatRemainingTime } from '../focus/focusTimer'
+import { HolographicClock } from './HolographicClock'
 import { StatusMessage } from './StatusMessage'
 
 const RING_RADIUS = 105
@@ -230,6 +231,12 @@ export function FocusTimerPanel({ compact = false }: { compact?: boolean }) {
 
       <div className="timer-main">
         <div className="timer-ring-wrap">
+          <HolographicClock
+            variant="focus"
+            progress={progress}
+            phase={timer?.phase ?? 'idle'}
+            mode={timer?.mode ?? 'focus'}
+          />
           <svg className="timer-ring" viewBox="0 0 240 240" aria-hidden="true">
             <circle className="timer-ring-track" cx="120" cy="120" r={RING_RADIUS} />
             <circle

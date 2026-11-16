@@ -115,7 +115,7 @@ export function SettingsPage() {
   }
 
   return (
-    <>
+    <div className="holo-page-container">
       <PageHeading
         eyebrow="Make it yours"
         title="Settings"
@@ -208,6 +208,6 @@ export function SettingsPage() {
           </Link>
         </div>
       </section>
-    </>
+    </div>
   )
 }

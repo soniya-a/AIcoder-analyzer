@@ -4,7 +4,7 @@ import { PageHeading } from '../components/PageHeading'
 
 export function FocusPage() {
   return (
-    <>
+    <div className="holo-page-container">
       <PageHeading
         eyebrow="Stay intentional"
         title="Focus session"
@@ -12,6 +12,6 @@ export function FocusPage() {
       />
       <FocusTimerPanel compact />
       <FocusMonitor />
-    </>
+    </div>
   )
 }
