@@ -449,12 +449,7 @@ export function FocusSessionProvider({ userId, children }: FocusSessionProviderP
           ? syncError.message
           : 'Unable to synchronize focus-session browser policy.'
         setExtensionSyncError(message)
-        try {
-          const fallbackStatus = await getExtensionStatus()
-          if (active) setExtensionStatus(fallbackStatus)
-        } catch {
-          if (active) setExtensionStatus(null)
-        }
+        if (active) setExtensionStatus(null)
       }
     }
     const handleVisibilityOrFocus = () => {
@@ -538,8 +533,7 @@ export function FocusSessionProvider({ userId, children }: FocusSessionProviderP
   }, [userId])
 
   const connectAndSyncExtension = useCallback(async (): Promise<ExtensionStatus> => {
-    const currentStatus = await getExtensionStatus()
-    setExtensionStatus(currentStatus)
+    await getExtensionStatus()
     const synced = await syncExtensionPolicy(userId, expectedFocusActive)
     setExtensionStatus(synced)
     setExtensionSyncError('')

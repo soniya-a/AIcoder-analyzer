@@ -76,12 +76,74 @@ function isExtensionError(value: unknown): value is { protocol: string; error: s
     && typeof value.error === 'string'
 }
 
+export const EXTENSION_ID_STORAGE_KEY = 'ai-coder-analyzer-extension-id'
+
+function getTargetExtensionId(): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const fromEnv = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_EXTENSION_ID
+    if (typeof fromEnv === 'string' && fromEnv.trim()) return fromEnv.trim()
+  } catch {
+    // Ignore environment read failure
+  }
+  try {
+    const fromDoc = document.documentElement?.getAttribute('data-ai-coder-extension-id')
+    if (typeof fromDoc === 'string' && fromDoc.trim()) return fromDoc.trim()
+  } catch {
+    // Ignore DOM attribute read failure
+  }
+  try {
+    const fromStorage = window.localStorage?.getItem(EXTENSION_ID_STORAGE_KEY)
+    if (typeof fromStorage === 'string' && fromStorage.trim()) return fromStorage.trim()
+  } catch {
+    // Ignore storage read failure
+  }
+  return null
+}
+
 export function sendExtensionMessage(
   message: unknown,
   timeoutMs = BRIDGE_TIMEOUT_MS,
 ): Promise<ExtensionStatus> {
   return new Promise((resolve, reject) => {
+    let settled = false
     const requestId = window.crypto.randomUUID()
+
+    const cleanup = () => {
+      settled = true
+      window.removeEventListener('message', onMessage)
+      window.clearTimeout(timeoutId)
+    }
+
+    const handleSuccess = (extensionResponse: unknown) => {
+      if (settled) return
+      if (isExtensionError(extensionResponse)) {
+        cleanup()
+        reject(new Error(extensionResponse.error))
+      } else if (!isExtensionStatus(extensionResponse)) {
+        cleanup()
+        reject(new Error(
+          'The Chrome extension returned an invalid response. Reload the extension and this dashboard tab.',
+        ))
+      } else if (extensionResponse.protocol !== CODING_MODE_PROTOCOL
+        || extensionResponse.connected !== true) {
+        cleanup()
+        reject(new Error(
+          'The Chrome extension response did not match this dashboard protocol. Reload the extension from this project.',
+        ))
+      } else {
+        if (typeof extensionResponse.extensionId === 'string' && extensionResponse.extensionId) {
+          try {
+            window.localStorage?.setItem(EXTENSION_ID_STORAGE_KEY, extensionResponse.extensionId)
+          } catch {
+            // Ignore storage write failure
+          }
+        }
+        cleanup()
+        resolve(extensionResponse)
+      }
+    }
+
     const onMessage = (event: MessageEvent<unknown>) => {
       if (event.source !== window || event.origin !== window.location.origin) return
       const response = event.data
@@ -95,32 +157,45 @@ export function sendExtensionMessage(
         || response.id !== requestId
         || !('response' in response)) return
 
-      window.removeEventListener('message', onMessage)
-      window.clearTimeout(timeoutId)
-      const extensionResponse: unknown = response.response
-      if (isExtensionError(extensionResponse)) {
-        reject(new Error(extensionResponse.error))
-      } else if (!isExtensionStatus(extensionResponse)) {
-        reject(new Error(
-          'The Chrome extension returned an invalid response. Reload the extension and this dashboard tab.',
-        ))
-      } else if (extensionResponse.protocol !== CODING_MODE_PROTOCOL
-        || extensionResponse.connected !== true) {
-        reject(new Error(
-          'The Chrome extension response did not match this dashboard protocol. Reload the extension from this project.',
-        ))
-      } else {
-        resolve(extensionResponse)
-      }
+      handleSuccess(response.response)
     }
+
     const timeoutId = window.setTimeout(() => {
-      window.removeEventListener('message', onMessage)
+      if (settled) return
+      cleanup()
       reject(new Error(
         'The Chrome extension did not respond. Confirm it is enabled in chrome://extensions, then reload this dashboard tab.',
       ))
     }, timeoutMs)
 
     window.addEventListener('message', onMessage)
+
+    // Attempt direct runtime messaging if chrome.runtime.sendMessage is available and target extension ID is known
+    const targetExtensionId = getTargetExtensionId()
+    const chromeRuntime = (window as unknown as {
+      chrome?: {
+        runtime?: {
+          sendMessage?: (
+            extensionId: string,
+            message: unknown,
+            responseCallback?: (response: unknown) => void,
+          ) => void
+          lastError?: { message?: string }
+        }
+      }
+    })?.chrome?.runtime
+    if (typeof chromeRuntime?.sendMessage === 'function' && targetExtensionId) {
+      try {
+        chromeRuntime.sendMessage(targetExtensionId, message, (extResponse: unknown) => {
+          if (!chromeRuntime.lastError && extResponse) {
+            handleSuccess(extResponse)
+          }
+        })
+      } catch {
+        // Fall back to window.postMessage bridge
+      }
+    }
+
     window.postMessage({
       channel: BRIDGE_CHANNEL,
       direction: 'request',

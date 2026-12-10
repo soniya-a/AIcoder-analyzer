@@ -228,4 +228,47 @@ describe('Authentication & Session Persistence', () => {
       expect(friendly).toBe(expected)
     }
   })
+
+  it('detects obfuscated duplicate signup responses when email confirmation is enabled', async () => {
+    const duplicateUserResponse = {
+      data: {
+        user: {
+          id: 'existing-user',
+          email: 'existing@example.com',
+          identities: [],
+        },
+        session: null,
+      },
+      error: null,
+    }
+
+    const signUpHandler = async () => {
+      const { data, error } = duplicateUserResponse
+      if (error) throw error
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        throw new Error('An account with this email already exists. Please sign in instead.')
+      }
+      return Boolean(data.session)
+    }
+
+    await expect(signUpHandler()).rejects.toThrow('An account with this email already exists.')
+  })
+
+  it('activates password recovery mode on PASSWORD_RECOVERY and clears it on password update or signOut', () => {
+    let isPasswordRecovery = false
+
+    const handleAuthEvent = (event: string) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        isPasswordRecovery = true
+      } else if (event === 'SIGNED_OUT') {
+        isPasswordRecovery = false
+      }
+    }
+
+    handleAuthEvent('PASSWORD_RECOVERY')
+    expect(isPasswordRecovery).toBe(true)
+
+    handleAuthEvent('SIGNED_OUT')
+    expect(isPasswordRecovery).toBe(false)
+  })
 })

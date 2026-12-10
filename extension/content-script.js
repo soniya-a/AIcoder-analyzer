@@ -9,6 +9,9 @@ function claimBridge() {
     const existing = document.documentElement.getAttribute(BRIDGE_INSTANCE_ATTR)
     if (!existing) {
       document.documentElement.setAttribute(BRIDGE_INSTANCE_ATTR, bridgeInstanceId)
+      if (typeof chrome !== 'undefined' && chrome.runtime?.id) {
+        document.documentElement.setAttribute('data-ai-coder-extension-id', chrome.runtime.id)
+      }
       return true
     }
     return existing === bridgeInstanceId

@@ -14,19 +14,34 @@
   "host_permissions": [
     "https://*.supabase.co/*",
     "http://localhost/*",
-    "http://127.0.0.1/*"
+    "http://127.0.0.1/*",
+    "https://aicoder-analyzer.onrender.com/*",
+    "https://ai-coder-analyzer.onrender.com/*",
+    "https://*.onrender.com/*"
   ],
   "content_scripts": [
     {
       "matches": [
         "http://localhost/*",
         "http://127.0.0.1/*",
-        "https://localhost/*"
+        "https://localhost/*",
+        "https://aicoder-analyzer.onrender.com/*",
+        "https://ai-coder-analyzer.onrender.com/*",
+        "https://*.onrender.com/*"
       ],
       "js": ["content-script.js"],
       "run_at": "document_start"
     }
   ],
+  "externally_connectable": {
+    "matches": [
+      "http://localhost/*",
+      "http://127.0.0.1/*",
+      "https://localhost/*",
+      "https://aicoder-analyzer.onrender.com/*",
+      "https://ai-coder-analyzer.onrender.com/*"
+    ]
+  },
   "background": {
     "service_worker": "service-worker.js",
     "type": "module"

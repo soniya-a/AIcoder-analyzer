@@ -45,56 +45,29 @@ function getInitialAuthErrorFromUrl(): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [isLoading, setIsLoading] = useState(Boolean(supabase))
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
   const [authError, setAuthError] = useState(getInitialAuthErrorFromUrl)
 
   useEffect(() => {
     if (!supabase) {
       return
     }
+    const client = supabase
 
     let active = true
 
-    // Check for PKCE code exchange in URL
-    if (typeof window !== 'undefined') {
-      try {
-        const currentUrl = new URL(window.location.href)
-        const code = currentUrl.searchParams.get('code')
-        if (code) {
-          void supabase.auth
-            .exchangeCodeForSession(code)
-            .then(({ data, error }) => {
-              if (!active) return
-              if (error) {
-                console.error('Failed to exchange auth code:', error.message)
-                setAuthError(error.message)
-              } else if (data.session) {
-                setSession(data.session)
-                setAuthError('')
-              }
-              setIsLoading(false)
-              currentUrl.searchParams.delete('code')
-              const cleanUrl = currentUrl.pathname + (currentUrl.search ? currentUrl.search : '')
-              window.history.replaceState({}, document.title, cleanUrl)
-            })
-            .catch((err: unknown) => {
-              if (!active) return
-              console.error('Error during code exchange:', err)
-              setIsLoading(false)
-            })
-        }
-      } catch (e) {
-        console.warn('Unable to parse auth redirect code param:', e)
-      }
-    }
-
-    // 1. Listen for auth state changes (including INITIAL_SESSION, SIGNED_IN, SIGNED_OUT, TOKEN_REFRESHED)
+    // 1. Listen for auth state changes (including INITIAL_SESSION, SIGNED_IN, PASSWORD_RECOVERY, SIGNED_OUT, TOKEN_REFRESHED)
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return
       setSession(nextSession)
       setIsLoading(false)
-      if (event === 'SIGNED_OUT') {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true)
+        setAuthError('')
+      } else if (event === 'SIGNED_OUT') {
+        setIsPasswordRecovery(false)
         setAuthError('')
       } else if (event === 'SIGNED_IN') {
         setAuthError('')
@@ -104,10 +77,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })
 
-    // 2. Fallback check to ensure session resolution even if event timing varies
-    void supabase.auth
+    // 2. Ensure session resolution completes (including Supabase's built-in detectSessionInUrl handling)
+    void client.auth
       .getSession()
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (!active) return
         if (error) {
           console.error('Unable to restore the Supabase session:', error.message)
@@ -115,6 +88,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else if (data.session) {
           setSession(data.session)
           setAuthError('')
+        } else if (typeof window !== 'undefined') {
+          const currentUrl = new URL(window.location.href)
+          const code = currentUrl.searchParams.get('code')
+          if (code) {
+            const { data: exchangeData, error: exchangeError } = await client.auth.exchangeCodeForSession(code)
+            if (!active) return
+            if (exchangeError) {
+              console.error('Failed to exchange auth code:', exchangeError.message)
+              setAuthError(exchangeError.message)
+            } else if (exchangeData.session) {
+              setSession(exchangeData.session)
+              setAuthError('')
+            }
+            currentUrl.searchParams.delete('code')
+            const cleanUrl = currentUrl.pathname + (currentUrl.search ? currentUrl.search : '')
+            window.history.replaceState({}, document.title, cleanUrl)
+          }
         }
         setIsLoading(false)
       })
@@ -135,6 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user: session?.user ?? null,
     isLoading,
     isConfigured: isSupabaseConfigured,
+    isPasswordRecovery,
     authError,
     async signIn(email, password) {
       if (!supabase) throw new Error('Supabase is not configured. Add the required environment variables.')
@@ -144,6 +135,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (data.session) {
         setSession(data.session)
       }
+    },
+    async signInWithGoogle() {
+      if (!supabase) throw new Error('Supabase is not configured. Add the required environment variables.')
+      setAuthError('')
+      const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          queryParams: {
+            prompt: 'select_account',
+          },
+        },
+      })
+      if (error) throw error
     },
     async reauthenticate(password) {
       if (!supabase) throw new Error('Supabase is not configured. Add the required environment variables.')
@@ -174,6 +180,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
       })
       if (error) throw error
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        throw new Error('An account with this email already exists. Please sign in instead.')
+      }
       if (data.session) {
         setSession(data.session)
       }
@@ -191,14 +200,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       if (error) throw error
     },
+    async requestPasswordReset(email) {
+      if (!supabase) throw new Error('Supabase is not configured. Add the required environment variables.')
+      setAuthError('')
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
+      })
+      if (error) throw error
+    },
+    async updatePassword(newPassword) {
+      if (!supabase) throw new Error('Supabase is not configured. Add the required environment variables.')
+      setAuthError('')
+      const { data, error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) throw error
+      if (data.user) {
+        setSession((current) => (current ? { ...current, user: data.user } : current))
+      }
+      setIsPasswordRecovery(false)
+    },
+    clearPasswordRecovery() {
+      setIsPasswordRecovery(false)
+    },
     async signOut() {
       if (!supabase) throw new Error('Supabase is not configured. Add the required environment variables.')
       setSession(null)
+      setIsPasswordRecovery(false)
       setAuthError('')
-      const { error } = await supabase.auth.signOut()
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
       if (error) throw error
     },
-  }), [authError, isLoading, session])
+  }), [authError, isLoading, isPasswordRecovery, session])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

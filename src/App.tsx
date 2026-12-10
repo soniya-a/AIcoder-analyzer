@@ -57,7 +57,7 @@ function ProtectedRoutes() {
 }
 
 function AuthRoutes() {
-  const { user, isLoading } = useAuth()
+  const { user, isLoading, isPasswordRecovery } = useAuth()
 
   if (isLoading) {
     return (
@@ -65,6 +65,18 @@ function AuthRoutes() {
         <span className="spinner" />
         <p>Loading your workspace…</p>
       </main>
+    )
+  }
+
+  if (isPasswordRecovery) {
+    return (
+      <Suspense fallback={<RouteLoading />}>
+        <Routes>
+          <Route path="/login" element={<AuthPage mode="recovery" />} />
+          <Route path="/auth/callback" element={<AuthPage mode="recovery" />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </Suspense>
     )
   }
 
@@ -78,6 +90,10 @@ function AuthRoutes() {
         <Route
           path="/register"
           element={user ? <Navigate to="/" replace /> : <AuthPage mode="register" />}
+        />
+        <Route
+          path="/auth/callback"
+          element={user ? <Navigate to="/" replace /> : <AuthPage mode="login" />}
         />
         <Route path="/*" element={<ProtectedRoutes />} />
       </Routes>

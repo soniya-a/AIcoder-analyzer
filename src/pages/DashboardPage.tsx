@@ -34,7 +34,12 @@ export function DashboardPage() {
     getSessionSummaryForSession,
     openSessionSummary,
   } = useFocusSession()
-  const name = user?.user_metadata.display_name || user?.email?.split('@')[0] || 'there'
+  const name =
+    user?.user_metadata.display_name ||
+    user?.user_metadata.full_name ||
+    user?.user_metadata.name ||
+    user?.email?.split('@')[0] ||
+    'there'
   const latestCompletedSession = sessions.find((session) => session.status === 'completed')
   const latestSummary = latestCompletedSession
     ? getSessionSummaryForSession(latestCompletedSession)

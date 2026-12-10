@@ -20,16 +20,22 @@ const DASHBOARD_HOSTS = new Set(['localhost', '127.0.0.1'])
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function isAllowedDashboardSender(sender) {
-  if (!sender || typeof sender.url !== 'string') return false
+  const rawUrl = sender?.url || (sender?.origin ? `${sender.origin}/` : null)
+  if (!rawUrl || typeof rawUrl !== 'string') return false
   try {
-    const url = new URL(sender.url)
+    const url = new URL(rawUrl)
     const localDevOrigin = url.protocol === 'http:'
       && DASHBOARD_HOSTS.has(url.hostname)
       && url.port === '5173'
     const localSecureOrigin = url.protocol === 'https:'
       && url.hostname === 'localhost'
       && url.port === ''
-    return localDevOrigin || localSecureOrigin
+    const renderOrigin = url.protocol === 'https:'
+      && (url.hostname === 'aicoder-analyzer.onrender.com'
+        || url.hostname === 'ai-coder-analyzer.onrender.com'
+        || url.hostname.endsWith('.onrender.com'))
+      && (url.port === '' || url.port === '443')
+    return localDevOrigin || localSecureOrigin || renderOrigin
   } catch {
     return false
   }
@@ -450,7 +456,14 @@ async function injectContentScriptIntoDashboardTabs() {
   }
   try {
     const tabs = await chrome.tabs.query({
-      url: ['http://localhost/*', 'http://127.0.0.1/*', 'https://localhost/*'],
+      url: [
+        'http://localhost/*',
+        'http://127.0.0.1/*',
+        'https://localhost/*',
+        'https://aicoder-analyzer.onrender.com/*',
+        'https://ai-coder-analyzer.onrender.com/*',
+        'https://*.onrender.com/*',
+      ],
     })
     for (const tab of tabs) {
       if (typeof tab?.id === 'number') {
@@ -726,7 +739,8 @@ function handleDashboardMessage(message, sender, sendResponse, fromContentScript
     const revision = Number.isSafeInteger(message.revision) && message.revision > 0
       ? message.revision
       : Date.now()
-    const dashboardDomain = new URL(sender.url).hostname
+    const senderUrl = sender.url || (sender.origin ? `${sender.origin}/` : '')
+    const dashboardDomain = new URL(senderUrl).hostname
     return enqueuePolicyTask(async () => {
       const { [POLICY_STORAGE_KEY]: currentPolicy } = await chrome.storage.local.get(POLICY_STORAGE_KEY)
       if (currentPolicy?.userId === message.userId && revision <= currentPolicy.revision) {

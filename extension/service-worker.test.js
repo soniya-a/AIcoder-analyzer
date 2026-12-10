@@ -81,6 +81,16 @@ function sendMessage(message, sender = {
   })
 }
 
+function sendExternalMessage(message, sender = {
+  url: 'https://ai-coder-analyzer.onrender.com/filters',
+}) {
+  return new Promise((resolve) => {
+    const listener = externalListeners[0]
+    const isAsync = listener(message, sender, resolve)
+    if (!isAsync) resolve(undefined)
+  })
+}
+
 function policyMessage(overrides = {}) {
   return {
     protocol: PROTOCOL,
@@ -321,6 +331,41 @@ describe('shared Coding Mode and Distraction Blocker extension', () => {
       connected: true,
       policySynced: true,
       focusActive: false,
+    })
+  })
+
+  it('accepts deployed Render dashboard origins and protects the Render host from blocking', async () => {
+    const renderSender = {
+      id: chromeMock.runtime.id,
+      url: 'https://ai-coder-analyzer.onrender.com/filters',
+    }
+    const response = await sendMessage(policyMessage(), renderSender)
+    expect(response).toMatchObject({
+      protocol: PROTOCOL,
+      connected: true,
+      enabled: true,
+      policySynced: true,
+    })
+    expect(dynamicRules[0].condition.excludedRequestDomains).toContain('ai-coder-analyzer.onrender.com')
+
+    const externalResponse = await sendExternalMessage({
+      protocol: PROTOCOL,
+      type: 'GET_STATUS',
+    }, { url: 'https://ai-coder-analyzer.onrender.com/' })
+    expect(externalResponse).toMatchObject({
+      protocol: PROTOCOL,
+      connected: true,
+      policySynced: true,
+    })
+
+    const liveRenderResponse = await sendExternalMessage({
+      protocol: PROTOCOL,
+      type: 'GET_STATUS',
+    }, { url: 'https://aicoder-analyzer.onrender.com/login' })
+    expect(liveRenderResponse).toMatchObject({
+      protocol: PROTOCOL,
+      connected: true,
+      policySynced: true,
     })
   })
 

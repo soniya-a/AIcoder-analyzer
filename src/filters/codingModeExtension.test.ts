@@ -52,6 +52,7 @@ const {
   endEmergencyUnlock,
   EXTENSION_STATUS_EVENT,
   EXTENSION_SYNC_REQUEST_EVENT,
+  getExtensionStatus,
   requestExtensionSync,
   startEmergencyUnlock,
   syncExtensionPolicy,
@@ -246,6 +247,41 @@ describe('codingModeExtension dashboard bridge client', () => {
 
     requestExtensionSync()
     expect(dispatchedEvents.some((event) => event.type === EXTENSION_SYNC_REQUEST_EVENT)).toBe(true)
+  })
+
+  it('supports direct external runtime messaging when chrome.runtime.sendMessage is available with target ID', async () => {
+    installWindowBridge(() => ({
+      protocol: CODING_MODE_PROTOCOL,
+      connected: true,
+      userId: USER_ID,
+      policySynced: true,
+    }))
+    let externalMsgSent: Record<string, unknown> | null = null
+    const windowMock = (globalThis as unknown as { window: Record<string, unknown> }).window
+    windowMock.chrome = {
+      runtime: {
+        lastError: null,
+        sendMessage: vi.fn((extId: string, msg: Record<string, unknown>, callback: (res: unknown) => void) => {
+          externalMsgSent = msg
+          callback({
+            protocol: CODING_MODE_PROTOCOL,
+            connected: true,
+            extensionId: extId,
+            userId: USER_ID,
+            policySynced: true,
+          })
+        }),
+      },
+    }
+    windowMock.localStorage = {
+      getItem: vi.fn((key: string) => (key === 'ai-coder-analyzer-extension-id' ? 'stored-ext-id-123' : null)),
+      setItem: vi.fn(),
+    }
+
+    const status = await getExtensionStatus()
+    expect(status.connected).toBe(true)
+    expect(status.extensionId).toBe('stored-ext-id-123')
+    expect(externalMsgSent).toMatchObject({ type: 'GET_STATUS' })
   })
 })
 
